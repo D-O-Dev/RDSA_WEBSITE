@@ -213,142 +213,142 @@
 
     {{-- LA RDSA --}}
     @foreach(explode(',', $siteContent['section_order']) as $section)
-@if($siteContent['show_' . $section] ?? true)
-@include(['rdsa' => 'sections.about', 'editions' => 'sections.editions', 'medias' => 'media.section', 'participer' => 'participations.form', 'contact' => 'contact.section'][$section])
-@endif
-@endforeach
+    @if($siteContent['show_' . $section] ?? true)
+    @include(['rdsa' => 'sections.about', 'editions' => 'sections.editions', 'medias' => 'media.section', 'participer' => 'participations.form', 'contact' => 'contact.section'][$section])
+    @endif
+    @endforeach
 
 </main>
-    <footer class="rdsa-footer">
+<footer class="rdsa-footer">
 
-        <div class="container">
+    <div class="container">
 
-            <div class="row g-5">
+        <div class="row g-5">
 
-                {{-- Logo --}}
-                <div class="col-lg-4">
+            {{-- Logo --}}
+            <div class="col-lg-4">
 
-                    <a href="#accueil" class="footer-logo">
+                <a href="#accueil" class="footer-logo">
 
-                        <img
-                            src="{{ asset($siteContent['logo_path']) }}"
-                            alt="RDSA">
+                    <img
+                        src="{{ asset($siteContent['logo_path']) }}"
+                        alt="RDSA">
 
-                    </a>
+                </a>
 
-                    <p class="footer-description">
-                            {{ $siteContent['footer_description'] }}
-                        </p>
-
-                </div>
-
-
-                {{-- Navigation --}}
-                <div class="col-6 col-lg-2">
-
-                    <h3>
-                        NAVIGATION
-                    </h3>
-
-                    <ul class="footer-links">
-
-                        <li>
-                            <a href="#accueil">
-                                Accueil
-                            </a>
-                        </li>
-
-                        @if($siteContent['show_rdsa'])<li>
-                            <a href="#rdsa">
-                                La RDSA
-                            </a>
-                        </li>@endif
-
-                        @if($siteContent['show_editions'])<li>
-                            <a href="#editions">
-                                Éditions
-                            </a>
-                        </li>@endif
-
-                        @if($siteContent['show_medias'])<li>
-                            <a href="#medias">
-                                Médias
-                            </a>
-                        </li>@endif
-
-                        @if($siteContent['show_contact'])<li>
-                            <a href="#contact">
-                                Contact
-                            </a>
-                        </li>@endif
-
-                    </ul>
-
-                </div>
-
-
-                {{-- Éditions --}}
-                <div class="col-6 col-lg-2">
-
-                    <h3>
-                        ÉDITIONS
-                    </h3>
-
-<ul class="footer-links">@foreach(collect([$edition])->filter()->merge($previousEditions)->sortBy('number') as $item)@if($siteContent['show_editions'])<li><a href="#editions">{{ $item->name }}</a></li>@endif
-@endforeach</ul>
-
-                </div>
-
-
-                {{-- Participation --}}
-                <div class="col-lg-4">
-
-                    <div class="footer-participation">
-
-                        <span>
-                            {{ $edition?->name ?? 'RDSA' }}
-                        </span>
-
-                        <h3>
-                            {{ $siteContent['footer_title'] }}
-                        </h3>
-
-                        <p>
-                            {{ $siteContent['footer_invitation'] }}
-                        </p>
-
-                        @if($siteContent['show_participer'])<a href="#participer"
-                            class="footer-button">
-
-                            {{ $siteContent['footer_button'] }}
-
-                            <i class="bi bi-arrow-right"></i>
-
-                        </a>@endif
-
-                    </div>
-
-                </div>
+                <p class="footer-description">
+                    {{ $siteContent['footer_description'] }}
+                </p>
 
             </div>
 
 
-            <div class="footer-bottom">
+            {{-- Navigation --}}
+            <div class="col-6 col-lg-2">
 
-                <p>
-                    © {{ date('Y') }} RDSA.
-                    Tous droits réservés.
-                </p>
+                <h3>
+                    NAVIGATION
+                </h3>
 
-                <p>
-                    Dévéloppé par Jada Firmament.
-                </p>
+                <ul class="footer-links">
+
+                    <li>
+                        <a href="#accueil">
+                            Accueil
+                        </a>
+                    </li>
+
+                    @if($siteContent['show_rdsa'])<li>
+                        <a href="#rdsa">
+                            La RDSA
+                        </a>
+                    </li>@endif
+
+                    @if($siteContent['show_editions'])<li>
+                        <a href="#editions">
+                            Éditions
+                        </a>
+                    </li>@endif
+
+                    @if($siteContent['show_medias'])<li>
+                        <a href="#medias">
+                            Médias
+                        </a>
+                    </li>@endif
+
+                    @if($siteContent['show_contact'])<li>
+                        <a href="#contact">
+                            Contact
+                        </a>
+                    </li>@endif
+
+                </ul>
+
+            </div>
+
+
+            {{-- Éditions --}}
+            <div class="col-6 col-lg-2">
+
+                <h3>
+                    ÉDITIONS
+                </h3>
+
+                <ul class="footer-links">@foreach(collect([$edition])->filter()->merge($previousEditions)->sortBy('number') as $item)@if($siteContent['show_editions'])<li><a href="#editions">{{ $item->name }}</a></li>@endif
+                    @endforeach</ul>
+
+            </div>
+
+
+            {{-- Participation --}}
+            <div class="col-lg-4">
+
+                <div class="footer-participation">
+
+                    <span>
+                        {{ $edition?->name ?? 'RDSA' }}
+                    </span>
+
+                    <h3>
+                        {{ $siteContent['footer_title'] }}
+                    </h3>
+
+                    <p>
+                        {{ $siteContent['footer_invitation'] }}
+                    </p>
+
+                    @if($siteContent['show_participer'])<a href="#participer"
+                        class="footer-button">
+
+                        {{ $siteContent['footer_button'] }}
+
+                        <i class="bi bi-arrow-right"></i>
+
+                    </a>@endif
+
+                </div>
 
             </div>
 
         </div>
 
-    </footer>
+
+        <div class="footer-bottom">
+
+            <p>
+                © {{ date('Y') }} RDSA.
+                Tous droits réservés.
+            </p>
+
+            <p>
+                Dévéloppé par Jada Firmament.
+            </p>
+
+        </div>
+
+    </div>
+
+</footer>
 @include('tickets.lookup-dialog')
 @include('messages.form')
 @endsection
