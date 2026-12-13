@@ -90,7 +90,7 @@
             @endforeach
             <div class="act"><a class="btn" href="{{ route('admin.index') }}">Annuler</a><button class="btn pri" type="submit">Enregistrer</button></div>
         </form>
-        @if($editing->exists) @can('manage-sensitive-data')<details class="update-delete"><summary>Supprimer ce brouillon</summary><p class="hint">Possible uniquement pour un brouillon sans réservation ni contenu associé.</p><form method="POST" enctype="multipart/form-data" action="{{ route('admin.editions.destroy', $editing) }}">@csrf @method('DELETE')<div class="f"><label>Recopie {{ $editing->name }}<input class="in" name="confirmation_name" required></label></div><div class="f"><label>Ton mot de passe<input class="in" name="current_password" type="password" autocomplete="current-password" required></label></div><button class="btn bad" type="submit">Supprimer le brouillon</button></form></details>@endcan @endif
+        @if($editing->exists) @can('delete-content')<details class="update-delete"><summary>Supprimer cette édition</summary><p class="hint">Supprime définitivement l’édition, ses réservations, billets et présences. Cette action est irréversible.</p><form method="POST" enctype="multipart/form-data" action="{{ route('admin.editions.destroy', $editing) }}">@csrf @method('DELETE')<div class="f"><label>Recopie {{ $editing->name }}<input class="in" name="confirmation_name" required></label></div><div class="f"><label>Ton mot de passe<input class="in" name="current_password" type="password" autocomplete="current-password" required></label></div><button class="btn bad" type="submit">Supprimer définitivement</button></form></details>@endcan @endif
 
     </div>
 </div>

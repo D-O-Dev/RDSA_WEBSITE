@@ -157,7 +157,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::delete('/storage', [StorageController::class, 'destroy'])->middleware('can:manage-sensitive-data')->name('storage.destroy');
     Route::post('/media/photos', [StorageController::class, 'uploadPhotos'])->name('media.photos');
     Route::post('/trash/{kind}/{id}/restore', [TrashController::class, 'restore'])->whereNumber('id')->name('trash.restore');
-    Route::delete('/trash/{kind}/{id}', [TrashController::class, 'destroy'])->whereNumber('id')->middleware('can:manage-sensitive-data')->name('trash.destroy');
+    Route::delete('/trash/{kind}/{id}', [TrashController::class, 'destroy'])->whereNumber('id')->middleware('can:delete-content')->name('trash.destroy');
     Route::delete('/media/{mediaItem}', [MediaController::class, 'destroy'])->name('media.destroy');
     Route::delete('/participations/{participation}', [App\Http\Controllers\Admin\ParticipationController::class, 'destroy'])->middleware('throttle:5,1,reservation-delete:')->name('participations.destroy');
     Route::post('/participations/{participation}/cancel', [App\Http\Controllers\Admin\ParticipationController::class, 'cancel'])->name('participations.cancel');
@@ -173,7 +173,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::get('/team', [TeamController::class, 'index'])->name('team.index');
     Route::post('/team', [TeamController::class, 'store'])->middleware('throttle:10,1,team-write:')->name('team.store');
     Route::put('/team/{user}', [TeamController::class, 'update'])->middleware('throttle:10,1,team-write:')->name('team.update');
-    Route::delete('/team/{user}', [TeamController::class, 'destroy'])->middleware('can:manage-sensitive-data')->name('team.destroy');
+    Route::delete('/team/{user}', [TeamController::class, 'destroy'])->middleware('can:delete-content')->name('team.destroy');
     Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
     Route::post('/account/push/prepare', [PushSubscriptionController::class, 'prepare'])->name('account.push.prepare');
     Route::post('/account/push/subscription', [PushSubscriptionController::class, 'store'])->name('account.push.store');
@@ -191,14 +191,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::post('/editions', [EditionController::class, 'store'])->name('editions.store');
     Route::put('/editions/{edition}', [EditionController::class, 'update'])->name('editions.update');
     Route::post('/editions/{edition}/duplicate', [EditionController::class, 'duplicate'])->name('editions.duplicate');
-    Route::delete('/editions/{edition}', [EditionController::class, 'destroy'])->middleware('can:manage-sensitive-data')->name('editions.destroy');
+    Route::delete('/editions/{edition}', [EditionController::class, 'destroy'])->middleware('can:delete-content')->name('editions.destroy');
     Route::get('/participations', [App\Http\Controllers\Admin\ParticipationController::class, 'index'])->name('participations.index');
     Route::get('/participations/create', [ReservationManagementController::class, 'create'])->name('participations.create');
     Route::post('/participations', [ReservationManagementController::class, 'store'])->middleware('throttle:30,1,assisted-reservation:')->name('participations.store');
     Route::get('/participations/{participation}/manage', [ReservationManagementController::class, 'edit'])->name('participations.manage');
     Route::put('/participations/{participation}/manage', [ReservationManagementController::class, 'update'])->name('participations.correct');
     Route::post('/participations/{participation}/undo-entry', [ReservationManagementController::class, 'undoEntry'])->middleware('can:manage-sensitive-data')->name('participations.undo-entry');
-    Route::post('/participations/{participation}/purge-test', [ReservationManagementController::class, 'purgeTest'])->middleware(['can:manage-sensitive-data', 'throttle:5,1,test-purge:'])->name('participations.purge-test');
     Route::post('/participations/{participation}/reopen', [ReservationManagementController::class, 'reopen'])->middleware('can:manage-sensitive-data')->name('participations.reopen');
     Route::post('/participations/{participation}/replace-ticket', [ReservationManagementController::class, 'replaceTicket'])->middleware('can:manage-sensitive-data')->name('participations.replace-ticket');
     Route::post('/participations/{participation}/review', [App\Http\Controllers\Admin\ParticipationController::class, 'review'])->name('participations.review');
@@ -215,6 +214,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::post('/check-in/inspect', [CheckInController::class, 'inspect'])->middleware('throttle:120,1,check-in-inspect:')->name('check-in.inspect');
     Route::post('/check-in/confirm', [CheckInController::class, 'confirm'])->middleware('throttle:120,1,check-in-confirm:')->name('check-in.confirm');
     Route::get('/attendances', [CheckInController::class, 'attendances'])->name('attendances.index');
+    Route::delete('/attendances/{attendance}', [CheckInController::class, 'destroyAttendance'])->middleware(['can:delete-content', 'throttle:10,1,attendance-delete:'])->name('attendances.destroy');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/media', [MediaController::class, 'index'])->name('media.index');
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');
@@ -225,5 +225,5 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::get('/messages/{message}', [App\Http\Controllers\Admin\ContactMessageController::class, 'show'])->name('messages.show');
     Route::post('/messages/{message}/reply', [App\Http\Controllers\Admin\ContactMessageController::class, 'reply'])->name('messages.reply');
     Route::post('/messages/{message}/archive', [App\Http\Controllers\Admin\ContactMessageController::class, 'archive'])->name('messages.archive');
-    Route::delete('/messages/{message}', [App\Http\Controllers\Admin\ContactMessageController::class, 'destroy'])->middleware('can:manage-sensitive-data')->name('messages.destroy');
+    Route::delete('/messages/{message}', [App\Http\Controllers\Admin\ContactMessageController::class, 'destroy'])->middleware('can:delete-content')->name('messages.destroy');
 });

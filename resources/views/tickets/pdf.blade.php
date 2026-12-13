@@ -8,5 +8,5 @@
 <p class="venue">{{ $ticket->participation->edition->venue }}</p>
 <div class="entry">@if($qrDataUri)<img class="qr" src="{{ $qrDataUri }}" alt="QR code">@else<p class="unavailable">{{ $ticket->status === 'used' ? 'Billet déjà utilisé' : 'Billet indisponible' }}</p>@endif</div>
 <p class="reference">{{ $ticket->reference }}</p>
-<table class="footer"><tr><td>1 personne · 1 entrée</td><td class="status">{{ $usable ? 'Billet valide' : '' }}</td></tr></table>
+<table class="footer"><tr><td>1 personne · 1 entrée</td><td class="status">{{ $usable ? 'Billet valide' : ($pending ? 'En attente de validation' : '') }}</td></tr></table>
 </div></div></body></html>

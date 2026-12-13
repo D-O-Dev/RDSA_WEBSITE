@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Edition;
+use App\Models\Ticket;
+use Illuminate\Support\Facades\DB;
 use App\Services\CheckInService;
 use Illuminate\Http\Request;
 
@@ -40,6 +42,24 @@ class CheckInController extends Controller
             ->latest('checked_in_at')->paginate(20)->withQueryString();
         return response()->view('admin.attendances', ['attendances' => $attendances, 'editions' => Edition::orderByDesc('starts_at')->get()])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function destroyAttendance(Request $request, Attendance $attendance)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password:web'],
+            'reason' => ['required', 'string', 'min:3', 'max:1000'],
+        ]);
+        $request->attributes->set('admin_action_reason', trim($data['reason']));
+        DB::transaction(function () use ($attendance) {
+            $ticket = Ticket::whereKey($attendance->ticket_id)->lockForUpdate()->firstOrFail();
+            $attendance->delete();
+            if ($ticket->status === Ticket::STATUS_USED) {
+                $ticket->update(['status' => Ticket::STATUS_VALID]);
+            }
+        });
+
+        return redirect()->route('admin.attendances.index')->with('status', 'Présence supprimée. Le billet peut de nouveau être contrôlé.');
     }
 
     private function data(Request $request): array

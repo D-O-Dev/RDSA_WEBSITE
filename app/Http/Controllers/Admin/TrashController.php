@@ -36,7 +36,7 @@ class TrashController extends Controller
 
     public function destroy(Request $request, string $kind, int $id)
     {
-        abort_unless($request->user()->can('manage-sensitive-data'), 403);
+        abort_unless($request->user()->can('delete-content'), 403);
         abort_unless(isset(self::MODELS[$kind]), 404);
         $request->validate(['current_password' => ['required', 'current_password:web'], 'confirmation_id' => ['required', Rule::in([(string) $id])]]);
         self::MODELS[$kind]::onlyTrashed()->findOrFail($id)->forceDelete();

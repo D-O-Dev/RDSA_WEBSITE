@@ -43,6 +43,9 @@ class CheckInService
                 return ['ok' => false, 'status' => 'wrong_edition', 'message' => 'Ce billet appartient à une autre édition.', 'http' => 422];
             }
             $edition = Edition::findOrFail($editionId);
+            if ($participation->status === 'pending' && $ticket->status === 'pending') {
+                return ['ok' => false, 'status' => 'pending', 'message' => 'Réservation en attente de validation. Entrée refusée.', 'http' => 422];
+            }
             if ($edition->is_archived || !$edition->is_published || $participation->status !== 'confirmed'
                 || !in_array($ticket->status, ['valid', 'used'])) {
                 return ['ok' => false, 'status' => 'unavailable', 'message' => 'Billet annulé ou réservation indisponible.', 'http' => 422];

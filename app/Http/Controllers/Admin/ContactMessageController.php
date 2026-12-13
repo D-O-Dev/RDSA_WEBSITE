@@ -61,7 +61,7 @@ class ContactMessageController extends Controller
 
     public function destroy(Request $request, ContactMessage $message)
     {
-        abort_unless($request->user()->can('manage-sensitive-data'), 403);
+        abort_unless($request->user()->can('delete-content'), 403);
         $request->validate(['current_password' => ['required', 'current_password:web'], 'confirmation_reference' => ['required', Rule::in([$message->reference])]]);
         $message->delete();
 

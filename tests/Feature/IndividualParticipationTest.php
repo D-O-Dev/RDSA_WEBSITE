@@ -28,7 +28,7 @@ class IndividualParticipationTest extends TestCase
         ];
     }
 
-    public function test_individual_reservation_waits_for_review_without_issuing_a_ticket(): void
+    public function test_individual_reservation_waits_for_review_with_an_inactive_ticket(): void
     {
         $participation = app(ParticipationService::class)->create($this->data());
         $this->assertArrayNotHasKey('quantity', $participation->getAttributes());
@@ -36,7 +36,7 @@ class IndividualParticipationTest extends TestCase
         $this->assertEquals(0, $participation->total_expected);
         $this->assertSame('pending', $participation->status);
         $this->assertFalse($participation->whatsapp_opt_in);
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
         $this->assertDatabaseCount('payments', 0);
     }
     public function test_whatsapp_reception_choice_is_saved(): void

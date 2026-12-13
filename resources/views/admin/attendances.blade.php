@@ -18,7 +18,7 @@
 @endif
 <div class="tw attendance-table">
     <table>
-        <thead><tr><th>Billet</th><th>Participant</th><th>Édition</th><th>Entrée enregistrée</th><th>Validée par</th></tr></thead>
+        <thead><tr><th>Billet</th><th>Participant</th><th>Édition</th><th>Entrée enregistrée</th><th>Validée par</th><th>Action</th></tr></thead>
         <tbody>
         @forelse($attendances as $attendance)
             <tr>
@@ -33,9 +33,10 @@
                 <td>{{ $attendance->ticket->participation->edition->name }}</td>
                 <td><time datetime="{{ $attendance->checked_in_at->toIso8601String() }}"><span>{{ $attendance->checked_in_at->format('d/m/Y') }}</span><span class="hint attendance-time">{{ $attendance->checked_in_at->format('H:i:s') }}</span></time></td>
                 <td>{{ $attendance->checker?->name ?? 'Compte supprimé' }}</td>
+                <td>@can('delete-content')<details class="update-delete"><summary>Supprimer la présence</summary><p class="hint">Le billet redevient contrôlable. Irréversible.</p><form method="POST" action="{{ route('admin.attendances.destroy', $attendance) }}">@csrf @method('DELETE')<div class="f"><label>Motif<input class="in" name="reason" minlength="3" maxlength="1000" required></label></div><div class="f"><label>Ton mot de passe<input class="in" name="current_password" type="password" autocomplete="current-password" required></label></div><button class="btn bad" type="submit">Supprimer la présence</button></form></details>@endcan</td>
             </tr>
         @empty
-            <tr><td colspan="5"><div class="empty"><i class="bi bi-door-open"></i>Aucune entrée enregistrée.</div></td></tr>
+            <tr><td colspan="6"><div class="empty"><i class="bi bi-door-open"></i>Aucune entrée enregistrée.</div></td></tr>
         @endforelse
         </tbody>
     </table>

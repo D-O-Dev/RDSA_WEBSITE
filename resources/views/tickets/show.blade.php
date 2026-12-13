@@ -26,16 +26,17 @@
 <p class="venue">{{ $ticket->participation->edition->venue }}</p>
 <div class="entry">
 @if($qrDataUri)<img class="qr" src="{{ $qrDataUri }}" alt="QR code personnel de contrôle du billet">
-@else<p class="unavailable">{{ $ticket->status === 'used' ? 'Billet déjà utilisé' : 'Billet indisponible' }}</p>@endif
+@else<p class="unavailable">{{ $ticket->status === 'used' ? 'Billet déjà utilisé' : ($ticket->participation->status === 'rejected' ? 'Demande non validée' : 'Billet indisponible') }}</p>@endif
 </div>
 <p class="reference">{{ $ticket->reference }}</p>
-<div class="footer"><span>1 personne · 1 entrée</span>@if($usable)<span class="status">Billet valide</span>@endif</div>
+@if($pending)<p class="venue">Ta demande est bien reçue. Ce QR devient valide dès que l’équipe a confirmé ta réservation.</p>@endif
+<div class="footer"><span>1 personne · 1 entrée</span>@if($usable)<span class="status">Billet valide</span>@elseif($pending)<span class="status">En attente de validation</span>@endif</div>
 </div>
 </main>
 @if(!$download)
 <div class="actions">
 <a class="button primary" href="{{ request()->url() }}?download=1">Télécharger le PDF</a>
-@if($usable)<a class="button" data-qr-download data-filename="{{ $ticket->reference }}-qr.png" href="{{ request()->url() }}?qr=1">Enregistrer le QR</a><a class="button" href="https://wa.me/?text={{ rawurlencode('Mon billet RDSA : ' . request()->url() . "\nPDF : " . request()->url() . '?download=1') }}" target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a>@endif
+@if($qrDataUri)<a class="button" data-qr-download data-filename="{{ $ticket->reference }}-qr.png" href="{{ request()->url() }}?qr=1">Enregistrer le QR</a><a class="button" href="https://wa.me/?text={{ rawurlencode('Mon billet RDSA : ' . request()->url() . "\nPDF : " . request()->url() . '?download=1') }}" target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a>@endif
 <button class="button" type="button" onclick="window.print()">Imprimer</button>
 <a class="button" href="{{ route('home') }}">Accueil</a>
 </div>

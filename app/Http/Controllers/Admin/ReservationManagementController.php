@@ -9,7 +9,6 @@ use App\Models\Participant;
 use App\Models\Participation;
 use App\Models\WhatsappDelivery;
 use App\Services\ParticipationService;
-use App\Services\ReservationDeletionService;
 use App\Services\TicketService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -72,8 +71,8 @@ class ReservationManagementController extends Controller
             if ($changedPhone) {
                 WhatsappDelivery::whereIn('ticket_id', $tickets->modelKeys())->whereIn('status', ['pending', 'failed'])->update(['status' => 'cancelled']);
                 foreach ($tickets as $ticket) {
-                    if ($record->status === 'confirmed' && $ticket->status === 'valid') {
-                        app(TicketService::class)->renew($ticket);
+                    if (in_array($ticket->status, ['valid', 'pending'], true) && in_array($record->status, ['confirmed', 'pending'], true)) {
+                        app(TicketService::class)->renew($ticket, $ticket->status);
                     } else {
                         app(TicketService::class)->revokePrivateAccess($ticket);
                     }
@@ -103,14 +102,6 @@ class ReservationManagementController extends Controller
         return redirect()->route('admin.participations.manage', $participation)->with('status', 'Entrée annulée. Le billet peut de nouveau être contrôlé.');
     }
 
-    public function purgeTest(Request $request, Participation $participation, ReservationDeletionService $service)
-    {
-        $this->authorizeOperation($request, $participation);
-        $service->delete($participation, true);
-
-        return redirect()->route('admin.participations.index')->with('status', 'Test supprimé : réservation, billet et présence effacés.');
-    }
-
     public function reopen(Request $request, Participation $participation)
     {
         $this->authorizeOperation($request, $participation);
@@ -121,11 +112,17 @@ class ReservationManagementController extends Controller
                 throw ValidationException::withMessages(['operation' => 'Seule une demande refusée ou annulée sans présence peut être réexaminée.']);
             }
             $this->deliveriesSettled($record);
-            $record->tickets()->update(['status' => 'cancelled']);
+            // Nouveau QR en attente : les anciens liens et QR ne fonctionnent plus.
+            foreach ($tickets as $ticket) {
+                app(TicketService::class)->renew($ticket, 'pending');
+            }
+            if ($tickets->isEmpty()) {
+                app(TicketService::class)->createPending($record);
+            }
             $record->update(['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'review_reason' => null]);
         });
 
-        return redirect()->route('admin.participations.index', ['q' => $participation->reference])->with('status', 'Demande remise en attente. Les anciens billets restent invalides ; une nouvelle validation est nécessaire.');
+        return redirect()->route('admin.participations.index', ['q' => $participation->reference])->with('status', 'Demande remise en attente. Le billet est de nouveau présentable mais n’est valide qu’après une nouvelle validation.');
     }
 
     public function replaceTicket(Request $request, Participation $participation, TicketService $service)

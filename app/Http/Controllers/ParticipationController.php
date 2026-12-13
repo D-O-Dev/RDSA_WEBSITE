@@ -35,7 +35,8 @@ class ParticipationController extends Controller
         $id = $request->session()->get('reservation_requests.' . $reference);
         abort_unless($id, 404);
         $participation = Participation::with(['participant', 'edition', 'tickets'])->whereKey($id)->where('reference', $reference)->firstOrFail();
-        $ticket = $participation->status === Participation::STATUS_CONFIRMED ? $participation->tickets->first() : null;
+        // Billet déjà présentable (en attente ou validé) : on l'affiche directement, avec QR et PDF.
+        $ticket = $participation->tickets->first(fn ($t) => $t->isPresentable());
         if ($request->expectsJson()) return response()->json(['status' => $participation->status, 'url' => $ticket ? $tickets->publicUrl($ticket) : null])->header('Cache-Control', 'private, no-store');
         if ($ticket) return redirect()->to($tickets->publicUrl($ticket))->header('Cache-Control', 'private, no-store');
         return response()->view('participations.confirmation', compact('participation'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');

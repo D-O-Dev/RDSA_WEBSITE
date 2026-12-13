@@ -68,13 +68,11 @@ class ExternalImagesAndDeletionTest extends TestCase
         return ['current_password' => 'Qa-Password-123!', 'confirmation_reference' => $record->reference];
     }
 
-    public function test_permanent_removal_requires_admin_password_exact_reference_and_prior_cancellation(): void
+    public function test_permanent_removal_requires_admin_password_and_exact_reference(): void
     {
         $admin = $this->makeAdmin(); $admin->password = Hash::make('Qa-Password-123!'); $admin->save();
         $ticket = $this->makeTicket(); $record = $ticket->participation; $url = app(TicketService::class)->publicUrl($ticket);
-        $this->actingAs($admin)->delete('/admin/participations/' . $record->id, $this->credentials($record))->assertSessionHasErrors('deletion');
-        $this->post('/admin/participations/' . $record->id . '/cancel', ['reason' => 'Test'])->assertRedirect();
-        $this->get('/admin/participations?delete=' . $record->id)->assertOk()->assertSee('reservation-delete-title', false)->assertSee('name="current_password"', false);
+        $this->actingAs($admin)->get('/admin/participations?delete=' . $record->id)->assertOk()->assertSee('reservation-delete-title', false)->assertSee('name="current_password"', false);
         $this->delete('/admin/participations/' . $record->id, array_replace($this->credentials($record), ['current_password' => 'incorrect']))->assertSessionHasErrors('current_password');
         $this->delete('/admin/participations/' . $record->id, array_replace($this->credentials($record), ['confirmation_reference' => 'incorrect']))->assertSessionHasErrors('confirmation_reference');
         $this->assertDatabaseHas('tickets', ['id' => $ticket->id]);
@@ -88,17 +86,12 @@ class ExternalImagesAndDeletionTest extends TestCase
         $this->assertDatabaseHas('admin_actions', ['action' => 'admin.participations.destroy', 'target' => 'Réservation #' . $record->id]);
     }
 
-    public function test_used_ticket_or_uncertain_delivery_cannot_be_purged_and_shared_person_is_preserved(): void
+    public function test_uncertain_delivery_blocks_removal_and_shared_person_is_preserved(): void
     {
         $admin = $this->makeAdmin(); $admin->password = Hash::make('Qa-Password-123!'); $admin->save();
-        $ticket = $this->makeTicket(); $record = $ticket->participation;
-        app(CheckInService::class)->confirm($ticket->reference, $record->edition_id, $admin);
-        $record->update(['status' => 'cancelled']);
-        $this->actingAs($admin)->delete('/admin/participations/' . $record->id, $this->credentials($record))->assertSessionHasErrors('deletion');
-        $this->assertDatabaseCount('attendances', 1);
-        $other = $this->makeTicket(); $otherRecord = $other->participation; $otherRecord->update(['status' => 'cancelled']);
+        $other = $this->makeTicket(); $otherRecord = $other->participation;
         $delivery = WhatsappDelivery::create(['ticket_id' => $other->id, 'status' => 'uncertain']);
-        $this->delete('/admin/participations/' . $otherRecord->id, $this->credentials($otherRecord))->assertSessionHasErrors('deletion');
+        $this->actingAs($admin)->delete('/admin/participations/' . $otherRecord->id, $this->credentials($otherRecord))->assertSessionHasErrors('deletion');
         $delivery->update(['status' => 'cancelled']);
         $shared = $this->makeParticipation(); $shared->update(['participant_id' => $otherRecord->participant_id]);
         $this->delete('/admin/participations/' . $otherRecord->id, $this->credentials($otherRecord))->assertSessionHasNoErrors();

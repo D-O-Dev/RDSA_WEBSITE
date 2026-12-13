@@ -67,7 +67,7 @@ class V2OperationsTest extends TestCase
         $this->assertSame('valid', $a->fresh()->status);
         $data['operation'] = 'purge-test';
         $this->post('/admin/bulk/participations', $data)->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
         $this->assertDatabaseCount('attendances', 0);
     }
 

@@ -8,6 +8,7 @@ use App\Models\MediaItem;
 use App\Models\Participation;
 use App\Models\SiteUpdate;
 use App\Services\ParticipationService;
+use App\Services\ReservationDeletionService;
 use App\Support\AdminImageUploads;
 use App\Support\AppearanceRules;
 use App\Support\EditionLocation;
@@ -79,20 +80,19 @@ class EditionController extends Controller
 
     public function destroy(Request $request, Edition $edition)
     {
-        abort_unless($request->user()->can('manage-sensitive-data'), 403);
+        abort_unless($request->user()->can('delete-content'), 403);
         $request->validate(['current_password' => ['required', 'current_password:web'], 'confirmation_name' => ['required', Rule::in([$edition->name])]]);
         DB::transaction(function () use ($edition) {
             $record = Edition::whereKey($edition->id)->lockForUpdate()->firstOrFail();
-            if ($record->is_active || $record->is_published || $record->participations()->exists()
-                || MediaItem::withTrashed()->where('edition_id', $record->id)->exists()
-                || SiteUpdate::withTrashed()->where('edition_id', $record->id)->exists()
-                || Participation::whereJsonContains('previous_edition_ids', $record->id)->exists()) {
-                throw ValidationException::withMessages(['edition' => 'Seul un brouillon sans données associées peut être supprimé. Archive cette édition pour conserver son historique.']);
+            // Suppression totale : réservations, billets et présences d'abord, puis les annonces liées à l'édition.
+            foreach ($record->participations()->get() as $participation) {
+                app(ReservationDeletionService::class)->delete($participation);
             }
+            SiteUpdate::withTrashed()->where('edition_id', $record->id)->forceDelete();
             $record->delete();
         });
 
-        return redirect()->route('admin.index')->with('status', 'Brouillon supprimé.');
+        return redirect()->route('admin.index')->with('status', 'Édition supprimée définitivement.');
     }
 
     private function save(Request $request, Edition $edition)
