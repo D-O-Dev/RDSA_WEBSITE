@@ -25,7 +25,7 @@ class DashboardController extends Controller
                 ['people', 'Réservations', (clone $reservations)->count()],
                 ['hourglass-split', 'À vérifier', (clone $reservations)->where('status', 'pending')->count()],
                 ['check-circle', 'Confirmées', (clone $reservations)->where('status', 'confirmed')->count()],
-                ['ticket-perforated', 'Billets émis', (clone $tickets)->count()],
+                ['ticket-perforated', 'Billets émis', (clone $tickets)->whereIn('status', ['valid', 'used'])->count()],
                 ['door-open', 'Entrées enregistrées', (clone $entries)->count()],
             ],
             'recentParticipations' => (clone $reservations)->with(['participant', 'edition', 'tickets'])->latest('id')->limit(8)->get(),

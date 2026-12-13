@@ -40,7 +40,7 @@ class TeamController extends Controller
 
     public function destroy(Request $request, User $user)
     {
-        abort_unless($request->user()->can('manage-sensitive-data'), 403);
+        abort_unless($request->user()->can('delete-content'), 403);
         $request->validate(['current_password' => ['required', 'current_password:web'], 'confirmation_email' => ['required', Rule::in([$user->email])]]);
         DB::transaction(function () use ($request, $user) {
             User::where('is_admin', true)->orderBy('id')->lockForUpdate()->get();
@@ -71,6 +71,11 @@ class TeamController extends Controller
             'current_password' => ['required', 'current_password:web'],
             'password' => [$user->exists ? 'nullable' : 'required', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
         ]);
+        // Un administrateur ne peut pas changer le mot de passe ni l'e-mail d'un autre compte : réservé au Super ADMIN.
+        if ($user->exists && $user->id !== $request->user()->id && ! $request->user()->can('manage-sensitive-data')
+            && (! empty($data['password']) || $data['email'] !== mb_strtolower((string) $user->email))) {
+            throw ValidationException::withMessages(['email' => 'Seul le Super ADMIN peut changer l’e-mail ou le mot de passe d’un autre compte.']);
+        }
         DB::transaction(function () use ($request, $user, $data) {
             // Serialize role changes so simultaneous requests cannot remove the last admin.
             $admins = User::where('is_admin', true)->orderBy('id')->lockForUpdate()->get();

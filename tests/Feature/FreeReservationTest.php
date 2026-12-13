@@ -31,9 +31,11 @@ class FreeReservationTest extends TestCase
         $record = Participation::firstOrFail();
         $this->assertSame('pending', $record->status);
         $this->assertSame('2250700000001', $record->participant->phone);
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
         $this->assertDatabaseCount('payments', 0);
-        $this->get($response->json('url'))->assertOk()->assertSee('Demande reçue')->assertDontSee('data:image/svg+xml;base64,', false);
+        $pendingUrl = app(\App\Services\TicketService::class)->publicUrl(Ticket::firstOrFail());
+        $this->get($response->json('url'))->assertRedirect($pendingUrl);
+        $this->get($pendingUrl)->assertOk()->assertSee('En attente de validation')->assertSee('data:image/svg+xml;base64,', false);
         $admin = $this->makeAdmin();
         $this->actingAs($admin)->post('/admin/participations/' . $record->id . '/review', ['decision' => 'approve'])->assertSessionHasNoErrors();
         $ticket = Ticket::firstOrFail();
@@ -53,7 +55,7 @@ class FreeReservationTest extends TestCase
         $first = $this->postJson('/participations', $data)->assertOk()->json('url');
         $this->postJson('/participations', $data)->assertOk()->assertJson(['url' => $first]);
         $this->assertDatabaseCount('participations', 1);
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
     }
 
     public function test_closed_edition_and_invalid_session_cannot_book(): void
@@ -62,26 +64,29 @@ class FreeReservationTest extends TestCase
         $this->postJson('/participations', [...$data, 'submission_token' => (string) Str::uuid()])->assertUnprocessable()->assertJsonValidationErrors('submission_token');
         Edition::first()->update(['is_active' => false]);
         $this->postJson('/participations', $data)->assertUnprocessable()->assertJsonValidationErrors('edition_id');
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
     }
 
     public function test_ticket_failure_rolls_back_admin_approval(): void
     {
         $record = app(ParticipationService::class)->create($this->form());
-        Event::listen('eloquent.creating: ' . Ticket::class, fn () => throw new \RuntimeException('Test émission indisponible'));
+        Event::listen('eloquent.updating: ' . Ticket::class, fn () => throw new \RuntimeException('Test émission indisponible'));
         try { app(\App\Services\ReservationReviewService::class)->review($record, $this->makeAdmin(), 'approve'); $this->fail('L’émission doit échouer.'); }
         catch (\RuntimeException $error) { $this->assertSame('Test émission indisponible', $error->getMessage()); }
         $this->assertSame('pending', $record->fresh()->status);
         $this->assertNull($record->fresh()->reviewed_at);
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
     }
 
-    public function test_reference_plus_phone_recovers_ticket_but_phone_alone_or_wrong_phone_does_not(): void
+    public function test_phone_or_reference_recovers_ticket_and_unknown_values_do_not(): void
     {
         $ticket = $this->makeTicket();
-        $this->postJson('/mon-billet', ['reference' => $ticket->reference, 'access_code' => '0700000002'])->assertUnprocessable();
-        $this->postJson('/mon-billet', ['reference' => '', 'access_code' => '0700000001'])->assertUnprocessable();
-        $this->postJson('/mon-billet', ['reference' => $ticket->participation->reference, 'access_code' => '+225 07 00 00 00 01'])->assertOk()->assertJson(['url' => app(\App\Services\TicketService::class)->publicUrl($ticket)]);
+        $url = app(\App\Services\TicketService::class)->publicUrl($ticket);
+        $this->postJson('/mon-billet', ['query' => 'RDSA-TK-AAAAAAAAAAAA'])->assertUnprocessable();
+        $this->postJson('/mon-billet', ['query' => '0700000009'])->assertUnprocessable();
+        $this->postJson('/mon-billet', ['query' => ''])->assertUnprocessable();
+        $this->postJson('/mon-billet', ['query' => $ticket->reference])->assertOk()->assertJson(['url' => $url]);
+        $this->postJson('/mon-billet', ['query' => '+225 07 00 00 00 01'])->assertOk()->assertJson(['url' => $url]);
     }
 
     public function test_retired_payment_routes_are_unavailable_and_admin_has_no_financial_controls(): void
@@ -99,7 +104,7 @@ class FreeReservationTest extends TestCase
         $ticket = $this->makeTicket();
         $url = app(\App\Services\TicketService::class)->publicUrl($ticket);
         for ($i = 0; $i < 6; $i++) $this->get($url)->assertOk();
-        $this->postJson('/mon-billet', ['reference' => $ticket->reference, 'access_code' => '0700000001'])->assertOk();
+        $this->postJson('/mon-billet', ['query' => $ticket->reference])->assertOk();
         $admin = $this->makeAdmin();
         $this->post('/admin/login', ['email' => $admin->email, 'password' => 'password'])->assertRedirect('/admin/dashboard');
     }

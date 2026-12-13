@@ -28,24 +28,22 @@ class V2ReservationManagementTest extends TestCase
         return ['current_password' => 'Owner-Password-123!', 'confirmation_reference' => $p->reference, 'reason' => 'Essai caméra'];
     }
 
-    public function test_only_owner_can_remove_a_scanned_test_and_all_its_records(): void
+    public function test_admin_can_remove_a_reservation_and_all_its_records_with_password_and_reference(): void
     {
         $owner = $this->owner();
         $ticket = $this->makeTicket();
         $p = $ticket->participation;
         app(CheckInService::class)->confirm($ticket->reference, $p->edition_id, $owner);
-        $url = '/admin/participations/'.$p->id.'/purge-test';
+        $url = '/admin/participations/'.$p->id;
         $publicUrl = app(TicketService::class)->publicUrl($ticket);
-        $this->actingAs($this->makeAdmin())->post($url, $this->approval($p))->assertForbidden();
-        $this->app['session']->flush();
-        $this->actingAs($owner)->post($url, array_replace($this->approval($p), ['confirmation_reference' => 'wrong']))->assertSessionHasErrors();
+        $this->actingAs($owner)->delete($url, array_replace($this->approval($p), ['confirmation_reference' => 'wrong']))->assertSessionHasErrors();
         $this->assertDatabaseCount('attendances', 1);
-        $this->post($url, $this->approval($p))->assertSessionHasNoErrors()->assertRedirect('/admin/participations');
+        $this->delete($url, $this->approval($p))->assertSessionHasNoErrors()->assertRedirect('/admin/participations');
         $this->assertDatabaseCount('attendances', 0);
         $this->assertDatabaseMissing('tickets', ['id' => $ticket->id]);
         $this->assertDatabaseMissing('participations', ['id' => $p->id]);
         $this->get($publicUrl)->assertNotFound();
-        $this->assertDatabaseHas('admin_actions', ['action' => 'admin.participations.purge-test']);
+        $this->assertDatabaseHas('admin_actions', ['action' => 'admin.participations.destroy']);
     }
 
     public function test_owner_can_undo_an_entry_without_deleting_the_reservation(): void
@@ -121,7 +119,7 @@ class V2ReservationManagementTest extends TestCase
         $this->post('/admin/participations/'.$p->id.'/cancel', ['reason' => 'Erreur'])->assertSessionHasNoErrors();
         $this->post('/admin/participations/'.$p->id.'/reopen', $this->approval($p))->assertSessionHasNoErrors();
         $this->assertSame('pending', $p->fresh()->status);
-        $this->assertSame('cancelled', $ticket->fresh()->status);
+        $this->assertSame('pending', $ticket->fresh()->status);
         $this->post('/admin/participations/'.$p->id.'/review', ['decision' => 'approve'])->assertSessionHasNoErrors();
         $this->assertSame('valid', $ticket->fresh()->status);
         $this->assertDatabaseCount('tickets', 1);
@@ -155,7 +153,8 @@ class V2ReservationManagementTest extends TestCase
         $this->assertFalse($copy->is_active);
         $this->assertFalse($copy->is_published);
         $this->assertSame($e->theme, $copy->theme);
-        $this->delete('/admin/editions/'.$e->id, ['confirmation_name' => $e->name, 'current_password' => 'Owner-Password-123!'])->assertSessionHasErrors('edition');
+        $this->delete('/admin/editions/'.$e->id, ['confirmation_name' => $e->name, 'current_password' => 'Owner-Password-123!'])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('participations', ['id' => $p->id]);
         $this->delete('/admin/editions/'.$copy->id, ['confirmation_name' => $copy->name, 'current_password' => 'Owner-Password-123!'])->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('editions', ['id' => $copy->id]);
     }

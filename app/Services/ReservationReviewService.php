@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Participation;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +19,12 @@ class ReservationReviewService
             if ($decision === 'reject' && !trim($reason ?? '')) throw ValidationException::withMessages(['reason' => 'Indique le motif du refus.']);
             $locked->update(['status' => $decision === 'approve' ? Participation::STATUS_CONFIRMED : Participation::STATUS_REJECTED,
                 'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'review_reason' => $decision === 'reject' ? trim($reason) : null]);
-            if ($decision === 'approve') app(TicketService::class)->issue($locked);
+            if ($decision === 'approve') {
+                app(TicketService::class)->issue($locked);
+            } else {
+                // Un refus désactive le QR déjà remis au visiteur.
+                $locked->tickets()->where('status', '!=', Ticket::STATUS_USED)->update(['status' => Ticket::STATUS_CANCELLED]);
+            }
         }, 3);
     }
 }

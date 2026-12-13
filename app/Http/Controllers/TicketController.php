@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Participation;
 use App\Models\Ticket;
+use App\Services\ParticipationService;
 use App\Services\TicketQrService;
 use App\Services\TicketService;
 use Illuminate\Http\Request;
@@ -17,33 +18,45 @@ class TicketController extends Controller
             ->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    // Un seul champ : la référence OU le téléphone.
     public function lookup(Request $request, TicketService $service)
     {
-        $data = $request->validate([
-            'reference' => ['required', 'string', 'max:50'],
-            'access_code' => ['required', 'string', 'max:100'],
-        ]);
-        $reference = strtoupper(trim($data['reference']));
-        $token = strtoupper(preg_replace('/[\s-]+/', '', $data['access_code']));
-        $ticket = Ticket::with('participation.participant')->where(fn ($q) => $q->where('reference', $reference)
-            ->orWhereHas('participation', fn ($p) => $p->whereRaw('UPPER(reference) = ?', [$reference])))->first();
-        $codeMatches = $ticket && $ticket->access_token_hash && hash_equals($ticket->access_token_hash, hash('sha256', $token));
-        $phone = \App\Services\ParticipationService::normalizePhone($data['access_code']);
-        $phoneMatches = $ticket && preg_match('/^(?:\+|00)?[0-9\s().-]{8,25}$/', $data['access_code']) && strlen($phone) >= 8 && hash_equals(
-            \App\Services\ParticipationService::normalizePhone($ticket->participation->participant->phone), $phone);
-        if (!$ticket && preg_match('/^(?:\+|00)?[0-9\s().-]{8,25}$/', $data['access_code'])) {
-            $requestRecord = Participation::with('participant')->whereRaw('UPPER(reference) = ?', [$reference])->first();
-            if ($requestRecord && hash_equals(\App\Services\ParticipationService::normalizePhone($requestRecord->participant->phone), $phone)) {
-                $request->session()->put('reservation_requests.' . $requestRecord->reference, $requestRecord->id);
-                $url = route('participations.confirmation', ['reference' => $requestRecord->reference]);
-                if ($request->expectsJson()) return response()->json(['url' => $url])->header('Cache-Control', 'private, no-store');
-                return redirect()->to($url)->header('Cache-Control', 'private, no-store');
-            }
+        $data = $request->validate(['query' => ['required', 'string', 'max:50']]);
+        $query = trim($data['query']);
+        $isPhone = (bool) preg_match('/^(?:\+|00)?[0-9\s().-]{8,25}$/', $query);
+        $phone = $isPhone ? ParticipationService::normalizePhone($query) : '';
+
+        if ($isPhone && strlen($phone) >= 8) {
+            // Numéros comparés une fois normalisés, quel que soit le format enregistré.
+            $suffix = '%'.substr($phone, -8);
+            $digitsOnly = fn ($p) => $p->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '.', ''), '(', '') LIKE ?", [$suffix]);
+            $ticket = Ticket::with('participation.participant')
+                ->whereHas('participation.participant', $digitsOnly)
+                ->whereIn('status', [Ticket::STATUS_PENDING, Ticket::STATUS_VALID])
+                ->latest('id')->get()
+                ->first(fn ($t) => ParticipationService::normalizePhone($t->participation->participant->phone) === $phone);
+            $record = $ticket?->participation
+                ?? Participation::with('participant')->whereHas('participant', $digitsOnly)
+                    ->latest('id')->get()
+                    ->first(fn ($r) => ParticipationService::normalizePhone($r->participant->phone) === $phone);
+        } else {
+            $reference = strtoupper(preg_replace('/\s+/', '', $query));
+            $ticket = Ticket::with('participation.participant')
+                ->where('reference', $reference)
+                ->orWhereHas('participation', fn ($p) => $p->whereRaw('UPPER(reference) = ?', [$reference]))
+                ->latest('id')->first();
+            $record = $ticket?->participation ?? Participation::with('participant')->whereRaw('UPPER(reference) = ?', [$reference])->first();
         }
-        if (!$ticket || (!$codeMatches && !$phoneMatches)) {
-            throw ValidationException::withMessages(['reference' => 'Aucun billet ne correspond à ces informations. Vérifie la référence et le téléphone ou le code privé.']);
+
+        if ($ticket && $ticket->isPresentable()) {
+            $url = $service->publicUrl($ticket);
+        } elseif ($record) {
+            $request->session()->put('reservation_requests.'.$record->reference, $record->id);
+            $url = route('participations.confirmation', ['reference' => $record->reference]);
+        } else {
+            throw ValidationException::withMessages(['query' => 'Aucune réservation ne correspond. Vérifie la référence ou le téléphone.']);
         }
-        $url = $service->publicUrl($ticket);
+
         if ($request->expectsJson()) return response()->json(['url' => $url])->header('Cache-Control', 'private, no-store');
         return redirect()->to($url)->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -54,7 +67,7 @@ class TicketController extends Controller
         abort_unless($ticket && $ticket->access_token_hash
             && hash_equals($ticket->access_token_hash, hash('sha256', $token)), 404);
         if ($request->boolean('qr')) {
-            abort_unless($ticket->status === Ticket::STATUS_VALID && $ticket->participation->status === Participation::STATUS_CONFIRMED, 409);
+            abort_unless($ticket->isPresentable(), 409);
             $uri = $qr->dataUri($ticket);
             return response(base64_decode(explode(',', $uri, 2)[1]))->header('Content-Type', 'image/svg+xml')
                 ->header('Content-Disposition', 'attachment; filename="' . $ticket->reference . '-qr.svg"')->header('Cache-Control', 'private, no-store');

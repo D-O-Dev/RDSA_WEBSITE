@@ -62,6 +62,8 @@ class ParticipationService
                 'reservation_phone_hash' => $phoneHash, 'has_attended_before' => $data['has_attended_before'] ?? false, 'previous_edition_ids' => $previous,
                 'whatsapp_opt_in' => $data['whatsapp_opt_in'] ?? false,
             ]);
+            // Le QR existe dès l'inscription ; il reste inactif jusqu'à la validation de l'équipe.
+            app(TicketService::class)->createPending($participation);
 
             return $participation->load(['participant', 'edition', 'tickets']);
         }, 3);

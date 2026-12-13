@@ -75,7 +75,7 @@ class TicketTest extends TestCase
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('ticket', $exception->errors());
         }
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
     }
 
     public function test_private_link_renders_real_qr_and_download_is_self_contained(): void
@@ -115,14 +115,14 @@ class TicketTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_public_lookup_requires_reference_and_private_code(): void
+    public function test_public_lookup_accepts_one_field_reference_or_phone(): void
     {
         $ticket = $this->ticket();
+        $url = app(TicketService::class)->publicUrl($ticket);
         $this->get('/mon-billet')->assertOk()->assertSee('Retrouver mon billet');
-        $this->post('/mon-billet', ['reference' => $ticket->reference, 'access_code' => 'incorrect'])
-            ->assertSessionHasErrors('reference');
-        $this->post('/mon-billet', ['reference' => strtolower($ticket->reference), 'access_code' => strtolower($ticket->access_token)])
-            ->assertRedirect(app(TicketService::class)->publicUrl($ticket));
+        $this->post('/mon-billet', ['query' => 'RDSA-TK-AAAAAAAAAAAA'])->assertSessionHasErrors('query');
+        $this->post('/mon-billet', ['query' => $ticket->reference])->assertRedirect($url);
+        $this->post('/mon-billet', ['query' => $ticket->participation->participant->phone])->assertRedirect($url);
     }
 
     public function test_used_cancelled_or_unconfirmed_ticket_does_not_display_qr(): void

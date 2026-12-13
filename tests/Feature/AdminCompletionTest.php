@@ -135,7 +135,7 @@ class AdminCompletionTest extends TestCase
             AdminAction::flushEventListeners();
         }
         $this->assertSame('pending', $participation->fresh()->status);
-        $this->assertDatabaseCount('tickets', 0); $this->assertDatabaseCount('admin_actions', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']); $this->assertDatabaseCount('admin_actions', 0);
     }
 
 }

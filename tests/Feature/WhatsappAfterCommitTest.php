@@ -63,7 +63,7 @@ class WhatsappAfterCommitTest extends TestCase
             $this->assertSame('Annulation de test', $exception->getMessage());
         }
         Http::assertNothingSent();
-        $this->assertDatabaseCount('tickets', 0);
+        $this->assertDatabaseMissing('tickets', ['status' => 'valid']);
         $this->assertDatabaseCount('whatsapp_deliveries', 0);
     }
 }

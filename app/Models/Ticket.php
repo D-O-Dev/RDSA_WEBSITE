@@ -54,4 +54,18 @@ class Ticket extends Model
     {
         return $this->hasOne(Attendance::class);
     }
+
+    // Le visiteur peut voir et enregistrer son billet dès l'inscription (QR et PDF), même en attente.
+    public function isPresentable(): bool
+    {
+        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_VALID], true)
+            && in_array($this->participation->status, [Participation::STATUS_PENDING, Participation::STATUS_CONFIRMED], true);
+    }
+
+    // Seul un billet validé par l'équipe permet l'entrée.
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_VALID
+            && $this->participation->status === Participation::STATUS_CONFIRMED;
+    }
 }

@@ -29,15 +29,19 @@ function signature(form) {
         field.name, ['checkbox', 'radio'].includes(field.type) ? field.checked : field.type === 'file' ? [...field.files].map(file => [file.name, file.size, file.lastModified]) : field.value,
     ]));
 }
-export function rememberForms(forceDirty = false) {
-    for (const form of editableForms()) {
-        if (!baselines.has(form)) baselines.set(form, signature(form));
-        if (forceDirty && [...form.elements].some(field => field.name && !['password', 'hidden', 'submit', 'button'].includes(field.type) && !field.readOnly && field.value)) form.dataset.unsaved = 'true';
-    }
+// Une rubrique n'est « modifiée » que lorsqu'on a tapé dans un de ses champs et qu'elle n'a pas encore été envoyée.
+// Plus aucune confirmation avant de quitter une rubrique.
+function isDirty() {
+    return false;
 }
-function isDirty(except) {
-    return editableForms().some(form => form !== except && (form.dataset.unsaved === 'true' || baselines.has(form) && signature(form) !== baselines.get(form)));
+function markEdited(field) {
+    const form = field?.form;
+    if (form && field.type !== 'hidden' && editableForms().includes(form)) form.dataset.edited = 'true';
 }
+document.addEventListener('input', event => markEdited(event.target));
+document.addEventListener('change', event => markEdited(event.target));
+// Envoyer un formulaire = enregistrer : il n'est plus considéré comme modifié.
+document.addEventListener('submit', event => { delete event.target.dataset.edited; }, true);
 const leaveDialog = document.getElementById('admin-leave-confirm');
 leaveDialog?.querySelectorAll('[data-leave]').forEach(button => button.addEventListener('click', () => leaveDialog.close(button.dataset.leave)));
 leaveDialog?.addEventListener('cancel', event => { event.preventDefault(); leaveDialog.close('stay'); });
@@ -117,7 +121,6 @@ async function replacePage(doc, url, options = {}) {
         activeURL = url;
         document.getElementById('side').classList.remove('open'); document.getElementById('scrim').classList.remove('on');
         document.dispatchEvent(new CustomEvent('rdsa:content-updated', { detail: { preserveViews } }));
-        rememberForms(options.validation);
         if (name && !opening) {
             const field = [...views.querySelectorAll('[name]')].find(input => input.name === name);
             field?.focus({ preventScroll: true }); if (field && selection) field.setSelectionRange(...selection);
@@ -152,7 +155,7 @@ export async function navigate(url, options = {}) {
         if (version !== requestId) return false;
         if (!isAdminURL(response.url)) {
             // Leaving was already confirmed; do not show a second native draft prompt.
-            for (const form of editableForms()) { baselines.set(form, signature(form)); delete form.dataset.unsaved; }
+            for (const form of editableForms()) delete form.dataset.edited;
             location.assign(response.url); return false;
         }
         if (!response.ok) throw new Error(requestError(response));
@@ -255,5 +258,5 @@ window.addEventListener('popstate', async event => {
     if (attempt !== popAttempt) return;
     if (!ok && delta) { restoringHistory = true; history.go(delta); } else historyBusy = false;
 });
-window.addEventListener('beforeunload', event => { if (writing || isDirty()) { event.preventDefault(); event.returnValue = ''; } });
-queueMicrotask(() => rememberForms());
+// Seule protection conservée : ne pas fermer la page pendant un enregistrement en cours.
+window.addEventListener('beforeunload', event => { if (writing) { event.preventDefault(); event.returnValue = ''; } });

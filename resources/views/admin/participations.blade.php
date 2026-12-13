@@ -29,9 +29,9 @@
                 <td>
                     <div class="act reservation-actions">
                     <a class="btn sm" href="{{ route('admin.participations.manage', $participation) }}"><i class="bi bi-pencil-square" aria-hidden="true"></i>Gérer / corriger</a>
-                    @forelse($participation->tickets as $ticket)
+                    @foreach($participation->tickets as $ticket)
                         <a class="btn sm" href="{{ route('admin.tickets.show', $ticket) }}">Voir le billet</a>
-                    @empty
+                    @endforeach
                         @if($participation->status === 'pending')
                         <form method="POST" action="{{ route('admin.participations.review', $participation) }}">
                             @csrf
@@ -48,10 +48,11 @@
                                 <button class="btn sm" type="submit">Confirmer le refus</button>
                             </form>
                         </details>
-                        @else
-                        <span class="hint">{{ $participation->status === 'rejected' ? 'Demande refusée' : 'Aucun billet émis' }}</span>
+                        @elseif($participation->status === 'rejected')
+                        <span class="hint">Demande refusée</span>
+                        @elseif($participation->tickets->isEmpty())
+                        <span class="hint">Aucun billet émis</span>
                         @endif
-                    @endforelse
                     @if(in_array($participation->status, ['pending', 'confirmed']) && !$participation->tickets->contains('status', 'used'))
                     <details class="reservation-rejection"><summary class="btn sm">Annuler la réservation</summary><form method="POST" action="{{ route('admin.participations.cancel', $participation) }}">@csrf<label class="hint" for="cancel-{{ $participation->id }}">Motif de l’annulation</label><input class="in" id="cancel-{{ $participation->id }}" name="reason" maxlength="1000" required><p class="hint">Le billet sera invalidé. L’historique reste conservé.</p><button class="btn sm bad" type="submit">Confirmer l’annulation</button></form></details>
                     @endif

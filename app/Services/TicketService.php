@@ -10,6 +10,18 @@ use Illuminate\Validation\ValidationException;
 
 class TicketService
 {
+    // Créé dès l'inscription : le visiteur peut déjà enregistrer son QR, mais il n'est pas valide tant que l'équipe n'a pas approuvé.
+    public function createPending(Participation $participation): Ticket
+    {
+        $existing = $participation->tickets()->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        return $this->create($participation, Ticket::STATUS_PENDING);
+    }
+
+    // Approbation : le billet devient valide et part vers WhatsApp si activé.
     public function issue(Participation $participation): Ticket
     {
         return DB::transaction(function () use ($participation) {
@@ -25,29 +37,39 @@ class TicketService
                     }
                     $this->renew($ticket);
                     app(WhatsappTicketService::class)->enqueue($ticket);
+                } elseif ($ticket->status === Ticket::STATUS_PENDING) {
+                    $ticket->forceFill(['status' => Ticket::STATUS_VALID, 'issued_at' => now()])->save();
+                    app(WhatsappTicketService::class)->enqueue($ticket);
                 }
 
                 return $ticket;
             }
 
-            $qrToken = bin2hex(random_bytes(32));
-            $accessToken = strtoupper(bin2hex(random_bytes(16)));
-            $ticket = new Ticket([
-                'participation_id' => $locked->id,
-                'ticket_number' => 1,
-                'reference' => 'RDSA-TK-'.strtoupper(Str::random(12)),
-                'qr_token_hash' => hash('sha256', $qrToken),
-                'status' => Ticket::STATUS_VALID,
-                'issued_at' => now(),
-            ]);
-            $ticket->qr_token = $qrToken;
-            $ticket->access_token = $accessToken;
-            $ticket->access_token_hash = hash('sha256', $accessToken);
-            $ticket->save();
+            $ticket = $this->create($locked, Ticket::STATUS_VALID);
             app(WhatsappTicketService::class)->enqueue($ticket);
 
             return $ticket;
         }, 3);
+    }
+
+    private function create(Participation $participation, string $status): Ticket
+    {
+        $qrToken = bin2hex(random_bytes(32));
+        $accessToken = strtoupper(bin2hex(random_bytes(16)));
+        $ticket = new Ticket([
+            'participation_id' => $participation->id,
+            'ticket_number' => 1,
+            'reference' => 'RDSA-TK-'.strtoupper(Str::random(12)),
+            'qr_token_hash' => hash('sha256', $qrToken),
+            'status' => $status,
+            'issued_at' => now(),
+        ]);
+        $ticket->qr_token = $qrToken;
+        $ticket->access_token = $accessToken;
+        $ticket->access_token_hash = hash('sha256', $accessToken);
+        $ticket->save();
+
+        return $ticket;
     }
 
     public function publicUrl(Ticket $ticket): string
@@ -55,7 +77,8 @@ class TicketService
         return route('tickets.show', ['reference' => $ticket->reference, 'token' => $ticket->access_token]);
     }
 
-    public function renew(Ticket $ticket): void
+    // Remplace QR, référence et lien privé ; garde le statut demandé (en attente par défaut pour une nouvelle demande).
+    public function renew(Ticket $ticket, string $status = Ticket::STATUS_VALID): void
     {
         if ($ticket->whatsappDelivery()->whereIn('status', ['processing', 'uncertain'])->exists()) {
             throw ValidationException::withMessages(['ticket' => 'Vérifie d’abord l’envoi WhatsApp en cours ou incertain.']);
@@ -64,7 +87,7 @@ class TicketService
         $access = strtoupper(bin2hex(random_bytes(16)));
         $ticket->forceFill(['reference' => 'RDSA-TK-'.strtoupper(Str::random(12)), 'qr_token' => $qr,
             'qr_token_hash' => hash('sha256', $qr), 'access_token' => $access, 'access_token_hash' => hash('sha256', $access),
-            'status' => Ticket::STATUS_VALID, 'issued_at' => now()])->save();
+            'status' => $status, 'issued_at' => now()])->save();
         $ticket->whatsappDelivery()->delete();
     }
 

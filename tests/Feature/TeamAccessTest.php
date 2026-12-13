@@ -83,7 +83,7 @@ class TeamAccessTest extends TestCase
 
     public function test_disabling_or_changing_the_password_removes_existing_access(): void
     {
-        $admin = $this->member(true); $member = $this->member();
+        $admin = $this->member(true); $admin->forceFill(['is_super_admin' => true])->save(); $member = $this->member();
         $oldHash = $member->password;
         $this->actingAs($admin)->put('/admin/team/' . $member->id, $this->accountData(['email' => $member->email, 'is_active' => false]))->assertSessionHasNoErrors();
         $this->flushSession();
@@ -102,5 +102,13 @@ class TeamAccessTest extends TestCase
         $this->put('/admin/account', $data)->assertSessionHasNoErrors()->assertRedirect('/admin/account');
         $this->assertTrue(Hash::check($data['password'], $user->fresh()->password));
         $this->get('/admin/account')->assertOk();
+    }
+
+    public function test_regular_admin_cannot_change_another_accounts_password_or_email(): void
+    {
+        $admin = $this->member(true); $member = $this->member(true);
+        $oldHash = $member->password;
+        $this->actingAs($admin)->put('/admin/team/' . $member->id, $this->accountData(['email' => $member->email, 'is_active' => true]))->assertSessionHasErrors('email');
+        $this->assertSame($oldHash, $member->fresh()->password);
     }
 }

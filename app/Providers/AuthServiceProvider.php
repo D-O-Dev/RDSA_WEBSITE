@@ -24,6 +24,7 @@ class AuthServiceProvider extends ServiceProvider
     {
         Gate::define('access-admin', fn ($user) => $user->is_active && ($user->is_admin || $user->team_role === 'controller'));
         Gate::define('manage-team', fn ($user) => $user->is_active && $user->is_admin);
+        Gate::define('delete-content', fn ($user) => $user->is_active && $user->is_admin);
         Gate::define('manage-sensitive-data', fn ($user) => $user->is_active && $user->is_admin && $user->is_super_admin);
         Gate::define('use-admin-route', fn ($user) => $user->is_admin || request()->routeIs('admin.check-in.*', 'admin.attendances.index', 'admin.account.*', 'admin.two-factor.*'));
         //
